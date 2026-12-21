@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -8,6 +7,13 @@ pipeline {
 
     options {
         skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        BACKEND_IMAGE = 'bouga003/medazizbougcha_4actuariat_gestionprojets-backend'
+        FRONTEND_IMAGE = 'bouga003/medazizbougcha_4actuariat_gestionprojets-frontend'
+        IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
     stages {
@@ -24,13 +30,33 @@ pipeline {
                 sh 'mvn -version'
                 sh 'node -v'
                 sh 'npm -v'
+                sh 'docker version'
             }
         }
 
-        stage('Build Backend') {
+        stage('Build and Test Backend') {
             steps {
                 dir('backend') {
-                    sh 'mvn -B clean compile'
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'mysql-ci',
+                            usernameVariable: 'SPRING_DATASOURCE_USERNAME',
+                            passwordVariable: 'SPRING_DATASOURCE_PASSWORD'
+                        )
+                    ]) {
+                        withEnv([
+                            'SPRING_DATASOURCE_URL=jdbc:mysql://127.0.0.1:3307/gestion_projets_test'
+                        ]) {
+                            sh 'mvn -B clean package'
+                        }
+                    }
+                }
+            }
+
+            post {
+                always {
+                    junit testResults: 'backend/target/surefire-reports/*.xml',
+                          allowEmptyResults: true
                 }
             }
         }
@@ -49,7 +75,9 @@ pipeline {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube-DevOps') {
                         sh '''
+                            set +x
                             export SONAR_TOKEN="$SONAR_AUTH_TOKEN"
+
                             mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                             -Dsonar.projectKey=4actuariat_medaziz_bougcha \
                             -Dsonar.host.url="$SONAR_HOST_URL"
@@ -64,6 +92,7 @@ pipeline {
                 timeout(time: 5, unit: 'MINUTES') {
                     script {
                         def result = waitForQualityGate()
+
                         if (result.status != 'OK') {
                             error("Quality Gate: ${result.status}")
                         }
@@ -71,14 +100,51 @@ pipeline {
                 }
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build -t "$BACKEND_IMAGE:$IMAGE_TAG" backend
+                    docker build -t "$FRONTEND_IMAGE:$IMAGE_TAG" frontend
+                '''
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-devops',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -eu
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                        docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+                        docker push "$BACKEND_IMAGE:$IMAGE_TAG"
+                        docker push "$FRONTEND_IMAGE:$IMAGE_TAG"
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Pipeline CI réussi'
+            echo 'Pipeline CI/CD réussi'
+            echo "Images publiées : ${IMAGE_TAG}"
         }
+
         failure {
-            echo 'Pipeline CI échoué'
+            echo 'Pipeline CI/CD échoué'
         }
     }
 }
