@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -31,6 +32,7 @@ pipeline {
                 sh 'node -v'
                 sh 'npm -v'
                 sh 'docker version'
+                sh 'kubectl version --client'
             }
         }
 
@@ -135,16 +137,63 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Kubernetes') {
+            steps {
+                withEnv([
+                    'KUBECONFIG=/var/lib/jenkins/.kube/gestion-projets.yaml'
+                ]) {
+                    sh '''
+                        set -eu
+
+                        kubectl set image \
+                          deployment/gestion-projets-backend \
+                          backend="$BACKEND_IMAGE:$IMAGE_TAG" \
+                          -n gestion-projets
+
+                        kubectl rollout status \
+                          deployment/gestion-projets-backend \
+                          -n gestion-projets --timeout=20m
+
+                        kubectl set image \
+                          deployment/gestion-projets-frontend \
+                          frontend="$FRONTEND_IMAGE:$IMAGE_TAG" \
+                          -n gestion-projets
+
+                        kubectl rollout status \
+                          deployment/gestion-projets-frontend \
+                          -n gestion-projets --timeout=20m
+                    '''
+                }
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                withEnv([
+                    'KUBECONFIG=/var/lib/jenkins/.kube/gestion-projets.yaml'
+                ]) {
+                    sh '''
+                        kubectl get deployments -n gestion-projets
+                        kubectl get pods -n gestion-projets
+                        kubectl get services -n gestion-projets
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
             echo 'Pipeline CI/CD réussi'
             echo "Images publiées : ${IMAGE_TAG}"
+            echo 'Déploiement Kubernetes réussi'
         }
 
         failure {
             echo 'Pipeline CI/CD échoué'
+            echo 'Consulter les logs Jenkins'
         }
     }
 }
+     
