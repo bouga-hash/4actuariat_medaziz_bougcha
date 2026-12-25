@@ -1,9 +1,16 @@
 package tn.esprit.backend.service.impl;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import tn.esprit.backend.dto.request.ProjetDetailleRequestDTO;
+import tn.esprit.backend.dto.request.ProjetDetailleUpdateDTO;
+import tn.esprit.backend.dto.response.ProjetDetailleResponseDTO;
 import tn.esprit.backend.entity.Projet;
 import tn.esprit.backend.entity.ProjetDetaille;
+import tn.esprit.backend.exception.ResourceNotFoundException;
+import tn.esprit.backend.mapper.ProjetDetailleMapper;
 import tn.esprit.backend.repository.ProjetDetailleRepository;
 import tn.esprit.backend.repository.ProjetRepository;
 import tn.esprit.backend.service.IProjetDetailleService;
@@ -11,47 +18,93 @@ import tn.esprit.backend.service.IProjetDetailleService;
 import java.util.List;
 
 @Service
-@AllArgsConstructor
-public class ProjetDetailleServiceImpl implements IProjetDetailleService {
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ProjetDetailleServiceImpl
+        implements IProjetDetailleService {
 
-    ProjetDetailleRepository projetDetailleRepository;
-    ProjetRepository projetRepository;
+    private final ProjetDetailleRepository projetDetailleRepository;
+    private final ProjetRepository projetRepository;
 
     @Override
-    public ProjetDetaille addProjetDetaille(ProjetDetaille projetDetaille) {
-        return projetDetailleRepository.save(projetDetaille);
+    @Transactional
+    public ProjetDetailleResponseDTO addProjetDetaille(
+            ProjetDetailleRequestDTO dto) {
+
+        ProjetDetaille entity = ProjetDetailleMapper.toEntity(dto);
+
+        return ProjetDetailleMapper.toDTO(
+                projetDetailleRepository.save(entity));
     }
 
     @Override
-    public ProjetDetaille updateProjetDetaille(ProjetDetaille projetDetaille) {
-        return projetDetailleRepository.save(projetDetaille);
+    @Transactional
+    public ProjetDetailleResponseDTO updateProjetDetaille(
+            ProjetDetailleUpdateDTO dto) {
+
+        ProjetDetaille entity = findEntity(dto.id());
+
+        ProjetDetailleMapper.updateEntity(entity, dto);
+
+        return ProjetDetailleMapper.toDTO(
+                projetDetailleRepository.save(entity));
     }
 
     @Override
+    @Transactional
     public void deleteProjetDetaille(Long id) {
-        projetDetailleRepository.deleteById(id);
+        projetDetailleRepository.delete(findEntity(id));
     }
 
     @Override
-    public ProjetDetaille getProjetDetailleById(Long id) {
-        return projetDetailleRepository.findById(id).orElse(null);
+    public ProjetDetailleResponseDTO getProjetDetailleById(Long id) {
+        return ProjetDetailleMapper.toDTO(findEntity(id));
     }
 
     @Override
-    public List<ProjetDetaille> getAllProjetsDetailles() {
-        return projetDetailleRepository.findAll();
+    public List<ProjetDetailleResponseDTO> getAllProjetsDetailles() {
+        return projetDetailleRepository.findAll()
+                .stream()
+                .map(ProjetDetailleMapper::toDTO)
+                .toList();
     }
 
     @Override
-    public List<ProjetDetaille> getProjetDetaillesByProjet(Long projetId) {
-        return projetDetailleRepository.findByProjetId(projetId);
+    public List<ProjetDetailleResponseDTO> getProjetDetaillesByProjet(
+            Long projetId) {
+
+        findProjet(projetId);
+
+        return projetDetailleRepository.findByProjetId(projetId)
+                .stream()
+                .map(ProjetDetailleMapper::toDTO)
+                .toList();
     }
 
     @Override
-    public ProjetDetaille assignProjetDetailleToProjet(Long projetDetailleId, Long projetId) {
-        ProjetDetaille projetDetaille = projetDetailleRepository.findById(projetDetailleId).orElse(null);
-        Projet projet = projetRepository.findById(projetId).orElse(null);
-        projetDetaille.setProjet(projet);
-        return projetDetailleRepository.save(projetDetaille);
+    @Transactional
+    public ProjetDetailleResponseDTO assignProjetDetailleToProjet(
+            Long projetDetailleId, Long projetId) {
+
+        ProjetDetaille entity = findEntity(projetDetailleId);
+        Projet projet = findProjet(projetId);
+
+        entity.setProjet(projet);
+
+        return ProjetDetailleMapper.toDTO(
+                projetDetailleRepository.save(entity));
+    }
+
+    private ProjetDetaille findEntity(Long id) {
+        return projetDetailleRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "ProjetDetaille", id));
+    }
+
+    private Projet findProjet(Long id) {
+        return projetRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Projet", id));
     }
 }

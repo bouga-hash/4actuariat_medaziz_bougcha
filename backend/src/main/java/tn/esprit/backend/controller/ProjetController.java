@@ -1,42 +1,49 @@
 package tn.esprit.backend.controller;
 
-import lombok.AllArgsConstructor;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.backend.entity.Projet;
+
+import tn.esprit.backend.dto.request.ProjetRequestDTO;
+import tn.esprit.backend.dto.request.ProjetUpdateDTO;
+import tn.esprit.backend.dto.response.ProjetResponseDTO;
 import tn.esprit.backend.service.IProjetService;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/projet")
-@AllArgsConstructor
 @CrossOrigin("*")
+@RequestMapping("/projet")
+@RequiredArgsConstructor
 public class ProjetController {
 
-    IProjetService projetService;
+    private final IProjetService service;
 
     @PostMapping("/add")
-    public Projet addProjet(@RequestBody Projet projet) {
-        return projetService.addProjet(projet);
+    public ProjetResponseDTO addProjet(
+            @Valid @RequestBody ProjetRequestDTO dto) {
+        return service.addProjet(dto);
     }
 
     @PutMapping("/update")
-    public Projet updateProjet(@RequestBody Projet projet) {
-        return projetService.updateProjet(projet);
+    public ProjetResponseDTO updateProjet(
+            @Valid @RequestBody ProjetUpdateDTO dto) {
+        return service.updateProjet(dto);
     }
 
     @DeleteMapping("/delete/{id}")
     public void deleteProjet(@PathVariable Long id) {
-        projetService.deleteProjet(id);
+        service.deleteProjet(id);
     }
 
     @GetMapping("/get/{id}")
-    public Projet getProjetById(@PathVariable Long id) {
-        return projetService.getProjetById(id);
+    public ProjetResponseDTO getProjetById(
+            @PathVariable Long id) {
+        return service.getProjetById(id);
     }
 
     @GetMapping("/all")
-    public List<Projet> getAllProjets() {
-        return projetService.getAllProjets();
+    public List<ProjetResponseDTO> getAllProjets() {
+        return service.getAllProjets();
     }
 }

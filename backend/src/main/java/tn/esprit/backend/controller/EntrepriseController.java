@@ -1,42 +1,49 @@
 package tn.esprit.backend.controller;
 
-import lombok.AllArgsConstructor;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.backend.entity.Entreprise;
+
+import tn.esprit.backend.dto.request.EntrepriseRequestDTO;
+import tn.esprit.backend.dto.request.EntrepriseUpdateDTO;
+import tn.esprit.backend.dto.response.EntrepriseResponseDTO;
 import tn.esprit.backend.service.IEntrepriseService;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/entreprise")
-@AllArgsConstructor
 @CrossOrigin("*")
+@RequestMapping("/entreprise")
+@RequiredArgsConstructor
 public class EntrepriseController {
 
-    IEntrepriseService entrepriseService;
+    private final IEntrepriseService service;
 
     @PostMapping("/add")
-    public Entreprise addEntreprise(@RequestBody Entreprise entreprise) {
-        return entrepriseService.addEntreprise(entreprise);
+    public EntrepriseResponseDTO addEntreprise(
+            @Valid @RequestBody EntrepriseRequestDTO dto) {
+        return service.addEntreprise(dto);
     }
 
     @PutMapping("/update")
-    public Entreprise updateEntreprise(@RequestBody Entreprise entreprise) {
-        return entrepriseService.updateEntreprise(entreprise);
+    public EntrepriseResponseDTO updateEntreprise(
+            @Valid @RequestBody EntrepriseUpdateDTO dto) {
+        return service.updateEntreprise(dto);
     }
 
     @DeleteMapping("/delete/{id}")
     public void deleteEntreprise(@PathVariable Long id) {
-        entrepriseService.deleteEntreprise(id);
+        service.deleteEntreprise(id);
     }
 
     @GetMapping("/get/{id}")
-    public Entreprise getEntrepriseById(@PathVariable Long id) {
-        return entrepriseService.getEntrepriseById(id);
+    public EntrepriseResponseDTO getEntrepriseById(
+            @PathVariable Long id) {
+        return service.getEntrepriseById(id);
     }
 
     @GetMapping("/all")
-    public List<Entreprise> getAllEntreprises() {
-        return entrepriseService.getAllEntreprises();
+    public List<EntrepriseResponseDTO> getAllEntreprises() {
+        return service.getAllEntreprises();
     }
 }

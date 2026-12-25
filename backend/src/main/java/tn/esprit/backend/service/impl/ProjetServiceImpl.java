@@ -1,41 +1,64 @@
 package tn.esprit.backend.service.impl;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import tn.esprit.backend.dto.request.ProjetRequestDTO;
+import tn.esprit.backend.dto.request.ProjetUpdateDTO;
+import tn.esprit.backend.dto.response.ProjetResponseDTO;
 import tn.esprit.backend.entity.Projet;
+import tn.esprit.backend.exception.ResourceNotFoundException;
+import tn.esprit.backend.mapper.ProjetMapper;
 import tn.esprit.backend.repository.ProjetRepository;
 import tn.esprit.backend.service.IProjetService;
 
 import java.util.List;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ProjetServiceImpl implements IProjetService {
 
-    ProjetRepository projetRepository;
+    private final ProjetRepository repository;
 
     @Override
-    public Projet addProjet(Projet projet) {
-        return projetRepository.save(projet);
+    @Transactional
+    public ProjetResponseDTO addProjet(ProjetRequestDTO dto) {
+        Projet entity = ProjetMapper.toEntity(dto);
+        return ProjetMapper.toDTO(repository.save(entity));
     }
 
     @Override
-    public Projet updateProjet(Projet projet) {
-        return projetRepository.save(projet);
+    @Transactional
+    public ProjetResponseDTO updateProjet(ProjetUpdateDTO dto) {
+        Projet entity = findEntity(dto.id());
+        ProjetMapper.updateEntity(entity, dto);
+        return ProjetMapper.toDTO(repository.save(entity));
     }
 
     @Override
+    @Transactional
     public void deleteProjet(Long id) {
-        projetRepository.deleteById(id);
+        repository.delete(findEntity(id));
     }
 
     @Override
-    public Projet getProjetById(Long id) {
-        return projetRepository.findById(id).orElse(null);
+    public ProjetResponseDTO getProjetById(Long id) {
+        return ProjetMapper.toDTO(findEntity(id));
     }
 
     @Override
-    public List<Projet> getAllProjets() {
-        return projetRepository.findAll();
+    public List<ProjetResponseDTO> getAllProjets() {
+        return repository.findAll()
+                .stream()
+                .map(ProjetMapper::toDTO)
+                .toList();
+    }
+
+    private Projet findEntity(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Projet", id));
     }
 }
