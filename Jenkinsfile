@@ -162,7 +162,7 @@ pipeline {
 
                         kubectl rollout status \
                           deployment/gestion-projets-frontend \
-                          -n gestion-projets --timeout=20m
+                          -n gestion-projets --timeout=19m
                     '''
                 }
             }
@@ -227,4 +227,4 @@ Notification automatique Jenkins CI/CD.
             }
         }
     }
-}
+
