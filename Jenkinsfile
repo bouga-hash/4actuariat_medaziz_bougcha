@@ -183,7 +183,8 @@ pipeline {
         }
     }
 
-    post {
+        
+	    post {
         success {
             echo 'Pipeline CI/CD réussi'
             echo "Images publiées : ${IMAGE_TAG}"
@@ -194,6 +195,36 @@ pipeline {
             echo 'Pipeline CI/CD échoué'
             echo 'Consulter les logs Jenkins'
         }
+
+        cleanup {
+            script {
+                def status = currentBuild.currentResult
+
+                try {
+                    emailext(
+                        to: 'mohamedaziz.bougacha@esen.tn',
+                        subject: "[Jenkins] ${status} - ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                        mimeType: 'text/plain',
+                        body: """
+Projet : ${env.JOB_NAME}
+Build : #${env.BUILD_NUMBER}
+Statut : ${status}
+Durée : ${currentBuild.durationString}
+Tag Docker prévu : ${env.IMAGE_TAG}
+
+Consulter le pipeline :
+${env.BUILD_URL}
+
+Consulter les logs :
+${env.BUILD_URL}console
+
+Notification automatique Jenkins CI/CD.
+"""
+                    )
+                } catch (Exception e) {
+                    echo "Échec de la notification email : ${e.message}"
+                }
+            }
+        }
     }
 }
-     
